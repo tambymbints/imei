@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IMEI Control — Gestion équipements</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: { ink: "#16334a", navy: "#102c46", mint: "#83d7b7" },
+            fontFamily: { sans: ["Manrope", "system-ui", "sans-serif"], mono: ["DM Mono", "monospace"] }
+          }
+        }
+      };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{{ base_path }}/static/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">IC</div>
+          <div><strong>IMEI Control</strong><span>Gestion équipements</span></div>
+        </div>
+        <div class="workspace-label">ESPACE OPÉRATIONNEL</div>
+        <nav class="main-nav" aria-label="Navigation principale">
+          <button class="nav-item is-active" data-view="scanner"><span class="nav-icon">⌁</span> Scanner <kbd>1</kbd></button>
+          <button class="nav-item" data-view="lot"><span class="nav-icon">＋</span> Préparer un lot <kbd>2</kbd></button>
+          <button class="nav-item" data-view="inventory"><span class="nav-icon">▦</span> Inventaire <kbd>3</kbd></button>
+          <button class="nav-item" data-view="sim"><span class="nav-icon">◉</span> Gestion SIM <kbd>4</kbd></button>
+          <button class="nav-item" data-view="swaps"><span class="nav-icon">⇄</span> Swaps SIM <kbd>5</kbd></button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="connection"><span class="status-dot"></span><span><strong>Base locale</strong><small>Synchronisée à l’instant</small></span></div>
+          <div class="shortcut-note"><span>?</span><div><strong>Raccourcis</strong><small>Utilisez 1 à 5 pour naviguer</small></div></div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span>Opérations</span><b>/</b><strong id="page-context">Scanner & vérifier</strong></div>
+          <div class="top-actions"><label class="operator-field">Opérateur<input id="operator-name" maxlength="60" placeholder="Votre nom" aria-label="Nom de l’opérateur pour l’historique" /></label><span class="date-label" id="current-date"></span><a class="export-link" href="{{ base_path }}/export.xlsx">Exporter Excel <span>↗</span></a></div>
+        </header>
+
+        <div class="content-wrap">
+          <section class="view is-visible" id="view-scanner">
+            <div class="page-heading">
+              <div><p class="eyebrow">PHASE B · VÉRIFICATION</p><h1>Scanner & vérifier</h1><p class="subheading">Retrouvez le GPS ou la carte SIM associée en un scan.</p></div>
+              <div class="mode-picker"><span>Disposition du scanner</span><label><input type="radio" name="keyboard-mode" value="qwerty" checked /> QWERTY <small>mapping actif</small></label><label><input type="radio" name="keyboard-mode" value="azerty" /> AZERTY <small>direct</small></label></div>
+            </div>
+            <div class="scanner-grid">
+              <div class="card scan-card">
+                <div class="card-label"><span class="pulse-icon"></span> ZONE DE SCAN <span class="live-label">PRÊT</span></div>
+                <form id="scan-form" autocomplete="off">
+                  <label for="scan-input">Scannez un GPS (IMEI / S/N) ou une carte SIM (ICCID)</label>
+                  <div class="scan-input-wrap"><span class="scan-prefix">GPS / SIM</span><input id="scan-input" name="raw" inputmode="numeric" autofocus placeholder="En attente du scan…" /><button type="submit" class="scan-submit" aria-label="Lancer la recherche">↵</button></div>
+                  <div class="input-hint"><span>IMEI · S/N · ICCID</span><span>Entrée automatique par la douchette</span><button type="button" id="clear-scan">Effacer</button></div>
+                </form>
+                <div class="scan-status" id="scan-status"><span class="status-symbol">i</span><span>Scannez un IMEI, un S/N ou un ICCID pour afficher son association.</span></div>
+              </div>
+              <div class="card result-card result-empty" id="result-card">
+                <div class="result-top"><span class="card-label">RÉSULTAT DU SCAN</span><span class="result-badge">EN ATTENTE</span></div>
+                <div class="empty-result"><div class="scan-ring">⌁</div><strong>La réponse apparaîtra ici</strong><span>Scannez un GPS pour voir sa SIM, ou un ICCID pour retrouver le GPS associé.</span></div>
+              </div>
+            </div>
+            <div class="metrics-row">
+              <button type="button" class="metric-card metric-card-action dashboard-action" data-dashboard-action="equipment"><span class="metric-icon navy">#</span><span><span class="metric-label">ÉQUIPEMENTS</span><strong id="metric-equipment">—</strong></span><small>voir l’inventaire</small></button>
+              <button type="button" class="metric-card metric-card-action dashboard-action" data-dashboard-action="lots"><span class="metric-icon mint">◫</span><span><span class="metric-label">LOTS PRÉPARÉS</span><strong id="metric-lots">—</strong></span><small>voir les lots</small></button>
+              <button type="button" class="metric-card metric-card-action dashboard-action" data-dashboard-action="assigned"><span class="metric-icon amber">SIM</span><span><span class="metric-label">SIM ASSOCIÉES</span><strong id="metric-sims">—</strong></span><small>GPS équipés</small></button>
+              <button type="button" class="metric-card metric-card-action dashboard-action" data-dashboard-action="without-sim"><span class="metric-icon coral">!</span><span><span class="metric-label">GPS SANS SIM</span><strong id="metric-equipment-without-sim">—</strong></span><small>voir les GPS à équiper</small></button>
+              <button type="button" class="metric-card metric-card-action dashboard-action" id="open-sim-stock" data-dashboard-action="sim-stock" aria-label="Afficher les SIM en stock"><span class="metric-icon mint">SIM</span><span><span class="metric-label">SIM EN STOCK</span><strong id="metric-sim-stock">—</strong></span><small id="metric-sim-stock-breakdown">Chargement…</small></button>
+              <button type="button" class="metric-card metric-card-action dashboard-action" data-dashboard-action="sim-no-number"><span class="metric-icon amber">#</span><span><span class="metric-label">SIM SANS NUMÉRO</span><strong id="metric-sim-no-number">—</strong></span><small>à attribuer</small></button>
+              <button type="button" class="metric-card metric-card-action dashboard-action" data-dashboard-action="sim-total"><span class="metric-icon navy">SIM</span><span><span class="metric-label">TOTAL SIM</span><strong id="metric-sim-total">—</strong></span><small>voir toutes les cartes</small></button>
+              <button type="button" class="metric-card metric-card-action dashboard-action" data-dashboard-action="scanned"><span class="metric-icon coral">✓</span><span><span class="metric-label">ÉQUIPEMENTS VÉRIFIÉS</span><strong id="metric-scanned">—</strong></span><small id="latest-scan-label">aucun scan récent</small></button>
+            </div>
+            <div class="quick-guide">
+              <div><span class="guide-number">01</span><div><strong>Scannez</strong><p>Scannez l’IMEI / S/N du GPS ou l’ICCID de la carte SIM.</p></div></div>
+              <div><span class="guide-number">02</span><div><strong>Retrouvez le lien</strong><p>Le GPS indique sa SIM ; l’ICCID indique le GPS auquel elle est associée.</p></div></div>
+              <div><span class="guide-number">03</span><div><strong>Vérifiez</strong><p>Le Scanner affiche les associations déjà enregistrées, sans les modifier.</p></div></div>
+            </div>
+          </section>
+
+          <section class="view" id="view-lot">
+            <div class="page-heading"><div><p class="eyebrow">PHASE A · INGESTION</p><h1>Préparer un lot</h1><p class="subheading">Triez, numérotez et associez vos équipements avant l’étiquetage.</p></div><div class="step-indicator"><span class="step-active">1</span><i></i><span>2</span><i></i><span>3</span><small>SCANNER · TRIER · ASSOCIer</small></div></div>
+            <div class="lot-layout">
+              <form class="card lot-form" id="lot-form" autocomplete="off">
+                <div class="form-section"><div class="section-heading"><span>01</span><div><h2>Informations du lot</h2><p>Un nom pour retrouver ce traitement plus tard.</p></div></div><label>Nom du lot <input name="name" placeholder="Ex. Réception Orange — 16 août" /></label><label>Code de départ <input name="start_code" value="GREY0600" required /><small>La partie numérique sera incrémentée automatiquement en conservant les zéros.</small></label></div>
+                <div class="form-section lot-scan-section"><div class="section-heading"><span>02</span><div><h2>Scanner les équipements</h2><p>Scannez chaque boîtier l’un après l’autre. La liste se met à jour immédiatement.</p></div></div><div class="lot-live-panel" id="lot-live-panel" data-state="idle"><div class="lot-live-icon" aria-hidden="true">⌁</div><div class="lot-live-copy"><span id="lot-live-label">PRÊT À SCANNER</span><strong id="lot-live-message">Scannez le premier boîtier</strong><small>Le champ reste prêt pour la prochaine lecture.</small></div><div class="lot-live-count"><strong id="lot-live-count">0</strong><span>ÉQUIPEMENTS SCANNÉS</span></div></div><label for="lot-imei-input">IMEI ou numéro de série du prochain équipement</label><div class="lot-scan-input-wrap"><span class="scan-prefix">IMEI / S/N</span><input id="lot-imei-input" name="lot-imei" inputmode="numeric" maxlength="15" placeholder="En attente du scan…" autofocus /><button type="submit" class="scan-submit" aria-label="Ajouter l’identifiant scanné">↵</button></div><div class="input-hint"><span>10 chiffres (S/N) ou 15 (IMEI)</span><span>Entrée automatique par la douchette</span><button type="button" id="clear-lot-scan">Effacer</button></div><div class="scan-status" id="lot-scan-status"><span class="status-symbol">i</span><span>Configurez le lot puis scannez un équipement pour commencer.</span></div><div class="lot-table-header"><span id="imei-count">0 équipement scanné</span><span>Tri croissant automatique</span></div><div class="table-wrap lot-table-wrap"><table class="lot-items-table"><thead><tr><th>#</th><th>Étiquette</th><th>IMEI / S/N</th><th>SIM associée</th><th></th></tr></thead><tbody id="lot-items-body"></tbody></table><div class="lot-table-empty" id="lot-items-empty">Aucun équipement scanné pour le moment.</div></div></div>
+                <div class="form-actions"><button type="button" class="button secondary" data-view="scanner">Annuler</button><button type="submit" class="button primary" id="create-lot-button" disabled>Créer le lot <span>→</span></button></div>
+                <div class="form-feedback" id="lot-feedback"></div>
+              </form>
+              <div class="lot-aside"><div class="card preview-card"><div class="card-label">APERÇU DE LA NUMÉROTATION</div><div class="number-preview"><span id="preview-first">GREY0600</span><b>…</b><span id="preview-last">GREY0600</span></div><p id="preview-copy">Scannez des équipements pour voir la plage qui sera attribuée.</p></div><div class="info-callout"><span>i</span><div><strong>Comment ça marche ?</strong><p>Les identifiants sont triés automatiquement. Le premier reçoit le code de départ, puis chaque équipement suivant reçoit le numéro incrémenté. La SIM se saisit directement sur sa ligne.</p></div></div></div>
+            </div>
+          </section>
+
+          <section class="view" id="view-inventory">
+              <div class="page-heading"><div><p class="eyebrow">SUIVI OPÉRATIONNEL</p><h1>Inventaire</h1><p class="subheading">Tous les équipements enregistrés, leurs étiquettes et leurs SIM.</p></div></div>
+            <div class="card inventory-card"><div class="inventory-toolbar"><div class="search-box"><span>⌕</span><input id="inventory-search" placeholder="Rechercher par IMEI, S/N, numéro ou SIM…" /></div><span class="inventory-count" id="inventory-count">— équipements</span></div><div class="inventory-filter-row"><div class="inventory-filters" role="group" aria-label="Filtrer les équipements"><button type="button" class="inventory-filter is-active" data-inventory-filter="all">Tous</button><button type="button" class="inventory-filter" data-inventory-filter="with_sim">Avec SIM</button><button type="button" class="inventory-filter" data-inventory-filter="without_sim">Sans SIM</button><button type="button" class="inventory-filter" data-inventory-filter="scanned">Vérifiés</button></div><p class="inventory-help">Pour un seul GPS : choisissez une SIM puis cliquez sur « Lier ». Pour plusieurs, choisissez une SIM dans chaque ligne : dès 2 paires GPS/SIM, « Lier les GPS » apparaît avec un aperçu. Chaque SIM n’est proposée qu’une fois dans le lot.</p></div><div class="sim-bulk-toolbar inventory-bulk-toolbar" id="inventory-bulk-toolbar" aria-label="Association groupée" hidden><button type="button" class="sim-save-btn" id="inventory-bulk-assign">Lier les 2 GPS</button><button type="button" class="sim-clear-selection" id="inventory-clear-selection">Annuler les choix</button><span id="inventory-selected-count" aria-live="polite">0 paire prête</span><small>Choisissez une ligne active différente pour chaque GPS, puis vérifiez l’aperçu avant de confirmer.</small></div><div class="table-wrap"><table class="inventory-table"><thead><tr><th>Étiquette</th><th>IMEI / S/N</th><th>SIM associée</th><th>Lot</th><th>Dernier scan</th><th></th></tr></thead><tbody id="inventory-body"></tbody></table><div class="table-empty" id="inventory-empty">Aucun équipement ne correspond à votre recherche.</div></div><div class="inline-error" id="inventory-error" role="alert"></div></div>
+          </section>
+
+          <section class="view" id="view-sim">
+            <div class="page-heading"><div><p class="eyebrow">CARTES ET ABONNEMENTS</p><h1>Gestion SIM</h1><p class="subheading">Enregistrez les cartes reçues, même sans numéro de téléphone, puis complétez leurs informations quand vous les avez.</p></div></div>
+            <form class="card sim-bulk-form" id="sim-bulk-form" autocomplete="off">
+              <div class="section-heading"><span>01</span><div><h2>Scanner un lot de SIM</h2><p>Scanne chaque carte l’une après l’autre. Chaque ICCID s’ajoute à la liste ; le numéro de téléphone pourra être attribué ensuite.</p></div></div>
+              <div class="lot-live-panel" id="sim-lot-live-panel" data-state="idle"><div class="lot-live-icon" aria-hidden="true">⌁</div><div class="lot-live-copy"><span id="sim-lot-live-label">PRÊT À SCANNER</span><strong id="sim-lot-live-message">Scanne la première carte SIM</strong><small>Le champ reste prêt pour le scan suivant.</small></div><div class="lot-live-count"><strong id="sim-lot-count">0</strong><span>SIM SCANNÉES</span></div></div>
+              <label for="sim-lot-scan-input">ICCID de la prochaine carte</label>
+              <div class="lot-scan-input-wrap"><span class="scan-prefix">ICCID</span><input id="sim-lot-scan-input" name="iccid" inputmode="numeric" placeholder="En attente du scan…" /><button type="submit" class="scan-submit" aria-label="Ajouter l’ICCID scanné">↵</button></div>
+              <div class="input-hint"><span>Scanner une carte à la fois</span><span>Entrée automatique par la douchette</span><button type="button" id="clear-sim-lot-scan">Effacer</button></div>
+              <div class="scan-status" id="sim-lot-status"><span class="status-symbol">i</span><span>Scanne l’ICCID d’une SIM pour commencer le lot.</span></div>
+              <div class="lot-table-header"><span id="sim-lot-items-count">0 SIM scannée</span><span>Les doublons seront signalés</span></div>
+              <div class="table-wrap lot-table-wrap"><table class="lot-items-table"><thead><tr><th>#</th><th>ICCID</th><th></th></tr></thead><tbody id="sim-lot-body"></tbody></table><div class="lot-table-empty visible" id="sim-lot-empty">Aucune SIM scannée pour le moment.</div></div>
+              <div class="form-actions"><button type="submit" class="button primary" id="save-sim-lot-button" disabled>Enregistrer le lot de SIM <span>→</span></button></div>
+              <div class="form-feedback" id="sim-bulk-feedback"></div>
+            </form>
+            <form class="card sim-create-form" id="sim-create-form" autocomplete="off">
+              <div class="section-heading"><span>02</span><div><h2>Enregistrer une SIM</h2><p>Un numéro, un ICCID ou les deux : scannez la carte ou saisissez les informations disponibles.</p></div></div>
+              <div class="sim-form-fields">
+                <label>Numéro de téléphone <input name="sim_number" inputmode="tel" placeholder="Ex. 06 12 34 56 78" /></label>
+                <label>ICCID <input name="iccid" inputmode="numeric" placeholder="Scanner ou saisir l’ICCID" /></label>
+                <label class="sim-status-field">État <select name="status"><option value="active">Active</option><option value="swappable">Ligne à remplacer</option><option value="blank">Carte vierge</option></select></label>
+                <button type="submit" class="button primary" id="create-sim-button">Enregistrer la SIM <span>→</span></button>
+              </div>
+              <p class="sim-form-help">Un numéro suffit pour une ligne active, même si l’ICCID est inconnu. ICCID seul = carte vierge.</p>
+              <div class="form-feedback" id="sim-create-feedback" role="status"></div>
+            </form>
+            <form class="card sim-iccid-import" id="sim-iccid-import-form">
+              <div class="section-heading"><span>03</span><div><h2>Compléter les ICCID depuis un CSV</h2><p>Associe le numéro de téléphone du fichier aux SIM sans ICCID. Les ICCID déjà présents ne sont jamais remplacés.</p></div></div>
+              <div class="sim-iccid-import-controls">
+                <label for="sim-iccid-import-file">Fichier CSV de l’opérateur <input id="sim-iccid-import-file" name="file" type="file" accept=".csv,text/csv" required /></label>
+                <button type="submit" class="button secondary" id="sim-iccid-import-preview">Analyser le fichier</button>
+              </div>
+              <p class="sim-form-help">Colonnes requises : <code>phone</code> et <code>iccid</code>. Les espaces et signes de ponctuation des numéros sont ignorés pour la correspondance. Aucun numéro inconnu n’est créé.</p>
+              <div class="sim-iccid-import-result" id="sim-iccid-import-result" role="status" hidden></div>
+              <div class="form-actions"><button type="button" class="button primary" id="sim-iccid-import-apply" hidden>Compléter les ICCID trouvés</button></div>
+              <div class="form-feedback" id="sim-iccid-import-feedback" role="status"></div>
+            </form>
+            <div class="card sim-list-card">
+              <div class="inventory-toolbar sim-list-toolbar">
+                <label class="search-box sim-iccid-filter"><span>⌕</span><input id="sim-search" aria-label="Filtrer par ICCID" placeholder="Filtrer par ICCID…" /></label>
+                <div class="sim-status-filters" role="group" aria-label="Filtrer par état">
+                  <span>État :</span>
+                  <div class="sim-counts">
+                    <button type="button" class="sim-filter is-active" data-sim-filter="all">En service <b id="sim-count-all">0</b></button>
+                    <button type="button" class="sim-filter" data-sim-filter="available">En stock <b id="sim-count-available">0</b></button>
+                    <button type="button" class="sim-filter" data-sim-filter="active">Actives <b id="sim-count-active">0</b></button>
+                    <button type="button" class="sim-filter" data-sim-filter="swappable">À remplacer <b id="sim-count-swappable">0</b></button>
+                    <button type="button" class="sim-filter" data-sim-filter="blank">Vierges <b id="sim-count-blank">0</b></button>
+                    <button type="button" class="sim-filter" data-sim-filter="retired">Archives <b id="sim-count-retired">0</b></button>
+                    <button type="button" class="sim-filter" data-sim-filter="registered">Total <b id="sim-count-registered">0</b></button>
+                    <button type="button" class="sim-filter" data-sim-filter="missing_iccid">ICCID manquant <b id="sim-count-missing-iccid">0</b></button>
+                  </div>
+                </div>
+              </div>
+              <p class="sim-lifecycle-note"><strong>En stock</strong> = SIM non liée à un GPS et non réservée pour un swap (cartes vierges incluses). Après validation du swap, le numéro reste actif sur le nouvel ICCID ; l’ancienne carte est rangée dans <strong>Archives</strong>.</p>
+              <div class="sim-bulk-toolbar" aria-label="Actions groupées">
+                <button type="button" class="sim-save-btn" id="sim-bulk-save" hidden>Enregistrer les modifications</button>
+                <button type="button" class="sim-save-btn" id="sim-assignment-bulk-link" hidden>Lier les GPS</button>
+                <button type="button" class="sim-clear-selection" id="sim-assignment-clear" hidden>Annuler les choix GPS</button>
+                <span id="sim-assignment-selected-count" aria-live="polite">0 GPS choisi</span>
+                <label class="sim-bulk-status-label">Changer l’état des sélectionnées
+                  <select id="sim-bulk-status" disabled>
+                    <option value="active">Active</option>
+                    <option value="swappable">Ligne à remplacer</option>
+                    <option value="blank">Carte vierge</option>
+                  </select>
+                </label>
+                <button type="button" class="sim-save-btn" id="sim-bulk-status-button" disabled>Appliquer</button>
+                <button type="button" class="sim-save-btn" id="sim-bulk-swap" disabled>Préparer les swaps sélectionnés</button>
+                <button type="button" class="sim-delete-btn" id="sim-bulk-delete" disabled>Supprimer les sélectionnées</button>
+                <button type="button" class="sim-clear-selection" id="sim-clear-selection" disabled>Effacer la sélection</button>
+                <span id="sim-selected-count" aria-live="polite">0 sélectionnée</span>
+                <small>Pour lier plusieurs GPS, choisissez un GPS différent dans chaque ligne SIM active : dès 2 choix, « Lier les GPS » remplace les boutons ligne par ligne et ouvre un aperçu. Pour enregistrer plusieurs fiches, modifiez directement au moins 2 lignes : le bouton global remplace alors les boutons « Enregistrer ». Pour les swaps, choisissez les cartes vierges dans chaque ligne puis préparez le lot avec le bouton global. Les SIM avec historique doivent être mises hors service plutôt que supprimées.</small>
+              </div>
+              <p class="sim-pending-preview-help">Pendant une demande en attente, les champs grisés montrent la future association : le nouvel ICCID sur la ligne et le numéro sur la carte. C’est un aperçu seulement ; annuler remet les deux fiches à leur état initial.</p>
+              <div class="table-wrap sim-table-wrap"><table class="sim-table"><thead><tr><th class="sim-select-cell"><input id="sim-select-visible" type="checkbox" aria-label="Sélectionner toutes les SIM visibles" title="Sélectionner toutes les SIM visibles" /></th><th><button type="button" class="sim-sort-button" data-sim-sort="sim_number" data-sim-sort-label="le numéro">Numéro <span class="sim-sort-indicator" aria-hidden="true">↕</span></button></th><th aria-sort="ascending"><button type="button" class="sim-sort-button" data-sim-sort="iccid" data-sim-sort-label="l’ICCID">ICCID <span class="sim-sort-indicator" aria-hidden="true">↑</span></button></th><th><button type="button" class="sim-sort-button" data-sim-sort="status" data-sim-sort-label="l’état">État <span class="sim-sort-indicator" aria-hidden="true">↕</span></button></th><th><button type="button" class="sim-sort-button" data-sim-sort="gps" data-sim-sort-label="le GPS">GPS / attribution <span class="sim-sort-indicator" aria-hidden="true">↕</span></button></th><th>Remplacer la carte</th><th>Actions</th></tr></thead><tbody id="sim-body"></tbody></table><div class="table-empty" id="sim-empty">Aucune SIM enregistrée. Ajoutez un numéro, un ICCID, ou les deux.</div></div>
+              <div class="inline-error" id="sim-error" role="alert"></div>
+            </div>
+          </section>
+
+          <section class="view" id="view-swaps">
+            <div class="page-heading"><div><p class="eyebrow">SUIVI OPÉRATEUR</p><h1>Swaps SIM</h1><p class="subheading">Préparez les paires à transmettre, puis confirmez uniquement après validation de l’opérateur.</p></div></div>
+            <section class="card pending-swaps-card">
+              <div class="inventory-toolbar">
+                <div><span class="card-label">PAIRES À ENVOYER À L’OPÉRATEUR</span><p class="history-caption">La ligne active et son GPS ne changent pas avant votre confirmation.</p></div>
+                <span class="inventory-count" id="sim-swap-pending-count">0 en attente</span>
+              </div>
+              <div class="swap-export-controls">
+                <label>Ordre d’export
+                  <select id="sim-swap-export-format">
+                    <option value="iccid-phone">ICCID puis téléphone</option>
+                    <option value="phone-iccid">Téléphone puis ICCID</option>
+                  </select>
+                </label>
+                <button type="button" class="button primary" id="copy-sim-swap-export" disabled>Copier les paires</button>
+                <small>Une paire par ligne, séparée par une tabulation.</small>
+              </div>
+              <textarea id="sim-swap-export" class="swap-export-text" rows="3" readonly aria-label="Paires de SIM à envoyer à l’opérateur" placeholder="Les paires préparées apparaîtront ici."></textarea>
+              <div id="pending-sim-swaps" class="pending-sim-swaps"><p class="history-empty">Chargement des demandes…</p></div>
+            </section>
+            <section class="card swap-history-card"><div class="inventory-toolbar"><div><span class="card-label">HISTORIQUE DES SWAPS</span><p class="history-caption">Remplacements confirmés récemment</p></div><span class="inventory-count" id="swap-history-count">—</span></div><div id="swap-history" class="swap-history-list"><p class="history-empty">Chargement de l’historique…</p></div></section>
+          </section>
+        </div>
+      </main>
+    </div>
+    <dialog id="sim-history-dialog" class="sim-history-dialog" aria-labelledby="sim-history-title">
+      <div class="sim-history-header"><div><p class="eyebrow">JOURNAL DES OPÉRATIONS</p><h2 id="sim-history-title">Historique SIM</h2></div><button type="button" class="sim-history-close" aria-label="Fermer l’historique">×</button></div>
+      <div id="sim-history-content" class="sim-history-content"><p class="history-empty">Chargement de l’historique…</p></div>
+    </dialog>
+    <dialog id="lots-dialog" class="sim-history-dialog" aria-labelledby="lots-dialog-title">
+      <div class="sim-history-header"><div><p class="eyebrow">SUIVI DES RÉCEPTIONS</p><h2 id="lots-dialog-title">Lots préparés</h2></div><button type="button" class="lots-dialog-close sim-history-close" aria-label="Fermer la liste des lots">×</button></div>
+      <div id="lots-dialog-content" class="sim-history-content"><p class="history-empty">Chargement des lots…</p></div>
+    </dialog>
+    <dialog id="bulk-preview-dialog" class="sim-history-dialog" aria-labelledby="bulk-preview-title">
+      <div class="sim-history-header"><div><p class="eyebrow">VÉRIFICATION AVANT ENREGISTREMENT</p><h2 id="bulk-preview-title">Vérifier le lot</h2></div><button type="button" class="sim-history-close" data-bulk-preview-close aria-label="Fermer l’aperçu">×</button></div>
+      <div id="bulk-preview-content" class="sim-history-content"></div>
+      <div class="bulk-preview-actions"><button type="button" class="sim-clear-selection" data-bulk-preview-close>Annuler</button><button type="button" class="sim-save-btn" id="bulk-preview-confirm">Confirmer le lot</button></div>
+    </dialog>
+    <div class="toast-stack" id="toast-stack"></div>
+    <script>window.IMEI_APP = { basePath: "{{ base_path }}" };</script>
+    <script src="{{ base_path }}/static/app.js"></script>
+  </body>
+</html>
